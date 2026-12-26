@@ -106,7 +106,7 @@ def calculate_metrics(graph, target, recommendations):
         len(graph) - 1 - len(direct_friends)
     ) * len(direct_friends)
 
-    bfs_users_examined = 1 + len(direct_friends)
+    bfs_users_examined = 1 + len(direct_friends) + len(recommendations)
 
     bfs_friendships_traversed = (
     len(direct_friends)
@@ -248,14 +248,12 @@ def benchmark_dataset(num_users, num_friendships):
         candidates_total / total_queries
     )
 
-    target = targets[0]
-
-    naive_memory = measure_memory(
-        naive_recommend, graph, target
+    naive_memory = max(
+        measure_memory(naive_recommend, graph, target) for target in targets
     )
 
-    bfs_memory = measure_memory(
-        bfs_recommend, graph, target
+    bfs_memory = max(
+        measure_memory(bfs_recommend, graph, target) for target in targets
     )
 
     print(f"Naive Peak Memory: {naive_memory:.4f} MB")
