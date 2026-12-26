@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FriendFinder - Home</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav>
+    <h2>FriendFinder</h2>
+    <div>
+        <a href="index.html">Home</a>
+        <a href="friends.html">Suggestions</a>
+        <a href="added-friends.html">My Friends</a>
+    </div>
+</nav>
+
+<section class="hero">
+    <div class="hero-content">
+        <h1>Find Your Perfect Friends!</h1>
+        <p>Meet new people who share your interests.</p>
+
+        <div class="form-box">
+            <h2>Get Started</h2>
+
+            <label>Your Name</label>
+            <input type="text" id="username"
+                   placeholder="Enter your name">
+
+            <label>Your Interests</label>
+            <input type="text" id="interests"
+                   placeholder="coding, music, sports">
+
+            <button onclick="suggestFriends()">
+                Find Friends
+            </button>
+        </div>
+    </div>
+</section>
+
+<script src="script.js"></script>
+</body>
+</html>
