@@ -1,45 +1,140 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FriendFinder - Home</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FriendSuggest - People You May Know</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header>
+  <div class="brand">FriendSuggest</div>
+  <nav id="tabs">
+    <button data-tab="home" class="active">Home</button>
+    <button data-tab="suggestions" disabled>Suggestions</button>
+    <button data-tab="connections" disabled>Connections</button>
+    <button data-tab="benchmarks" disabled>Benchmarks</button>
+    <button data-tab="process" disabled>Process</button>
+  </nav>
+  <div id="who"></div>
+</header>
 
-<nav>
-    <h2>FriendFinder</h2>
-    <div>
-        <a href="index.html">Home</a>
-        <a href="friends.html">Suggestions</a>
-        <a href="added-friends.html">My Friends</a>
+<main>
+  <section id="home" class="page active">
+    <div class="hero">
+      <h1>Find people you may know</h1>
+      <p>Choose your name to unlock every section. New here? Type your name and create a profile.</p>
+      <input id="nameSearch" type="search" placeholder="Search or type your name" autocomplete="off" maxlength="40">
+      <button id="createProfile" class="primary" hidden></button>
     </div>
-</nav>
+    <div id="members" class="people"></div>
+  </section>
 
-<section class="hero">
-    <div class="hero-content">
-        <h1>Find Your Perfect Friends!</h1>
-        <p>Meet new people who share your interests.</p>
+  <section id="suggestions" class="page">
+    <h1>Suggestions for you</h1>
+    <p id="suggestSummary" class="sub"></p>
+    <div id="suggestList" class="grid"></div>
+  </section>
 
-        <div class="form-box">
-            <h2>Get Started</h2>
+  <section id="connections" class="page">
+    <h1>Your connections</h1>
+    <p id="connectSummary" class="sub"></p>
+    <input id="friendSearch" type="search" placeholder="Search a name to add a friend" autocomplete="off">
+    <div id="friendMatches" class="grid"></div>
+    <h2>Direct friends</h2>
+    <div id="friendList" class="grid"></div>
+  </section>
 
-            <label>Your Name</label>
-            <input type="text" id="username"
-                   placeholder="Enter your name">
+  <section id="benchmarks" class="page">
+    <h1>Benchmarks</h1>
+    <p class="sub">Naive full scan against two-hop BFS, measured on five network sizes.</p>
+    <div id="benchContent"></div>
+  </section>
 
-            <label>Your Interests</label>
-            <input type="text" id="interests"
-                   placeholder="coding, music, sports">
+  <section id="process" class="page">
+    <h1>How it works</h1>
+    <p class="sub">People are points (vertices), friendships are lines (edges). We suggest friends of your friends.</p>
 
-            <button onclick="suggestFriends()">
-                Find Friends
-            </button>
+    <div class="panel">
+      <h2>1. Watch the two-hop search</h2>
+      <p>You are user 1. Press Next to follow each step.</p>
+      <div class="demo">
+        <div id="demoGraph"></div>
+        <div>
+          <h3 id="demoTitle"></h3>
+          <p id="demoText"></p>
+          <p id="demoTally" class="tally"></p>
+          <button id="demoBack">Back</button>
+          <button id="demoNext" class="primary">Next</button>
         </div>
+      </div>
     </div>
-</section>
 
-<script src="script.js"></script>
+    <div class="two">
+      <div class="panel">
+        <h2>2. Naive approach</h2>
+        <ol>
+          <li>Go through <b>every user</b> in the network.</li>
+          <li>Skip yourself and your friends.</li>
+          <li>For each remaining user, check each of your friends to see if they are shared.</li>
+          <li>Keep users with at least one mutual friend, then sort.</li>
+        </ol>
+        <p>Weakness: it checks thousands of strangers with nothing in common with you.</p>
+      </div>
+      <div class="panel chosen">
+        <h2>3. Two-hop BFS (ours)</h2>
+        <ol>
+          <li>Put yourself in a queue at depth 0.</li>
+          <li>Visit your friends (depth 1).</li>
+          <li>From each friend, look at their friends (depth 2).</li>
+          <li>Each time a new person appears, add 1 to their count.</li>
+          <li>Stop at depth 2, then sort.</li>
+        </ol>
+        <p>Strength: it only looks near you.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>4. The search on your own network</h2>
+      <p id="traceSummary"></p>
+      <div id="traceSteps"></div>
+      <h3>Your ranking</h3>
+      <p>More mutual friends comes first. A tie goes to the smaller user ID.</p>
+      <div id="traceRanking"></div>
+    </div>
+
+    <div class="panel">
+      <h2>5. Other approaches we could have used</h2>
+      <div class="scroll"><table>
+        <tr><th>Approach</th><th>How it works</th><th>Why we did or did not choose it</th></tr>
+        <tr><td>Naive full scan</td><td>Compare you with every user</td><td>Simple and correct, but slows down as the network grows</td></tr>
+        <tr class="chosen"><td>Two-hop BFS</td><td>Explore level by level up to depth 2</td><td>Chosen: work depends on your neighbourhood</td></tr>
+        <tr><td>Depth-limited DFS</td><td>Follow each path two steps deep</td><td>Can also count paths, but BFS matches the idea of "distance 2" directly</td></tr>
+        <tr><td>Adjacency matrix</td><td>A table of every pair of users</td><td>500,000 users would need 250 billion cells</td></tr>
+        <tr><td>Precompute everything</td><td>Save suggestions in advance</td><td>Fast to read, but goes stale when friendships change</td></tr>
+        <tr><td>Machine learning</td><td>Rank using many signals</td><td>Needs more data and changes the required ranking rule</td></tr>
+      </table></div>
+    </div>
+
+    <div class="panel">
+      <h2>6. Complexity and edge cases</h2>
+      <div class="scroll"><table>
+        <tr><th></th><th>Naive</th><th>Two-hop BFS</th></tr>
+        <tr><td>Time</td><td>O(V &times; d + C log C)</td><td>O(S + C log C)</td></tr>
+        <tr><td>Extra memory</td><td>O(C)</td><td>O(C + d)</td></tr>
+      </table></div>
+      <p>V = users, d = your friends, S = friendships looked at within two hops, C = candidates.</p>
+      <ul>
+        <li>No friends: no suggestions.</li>
+        <li>Existing friends and you are never suggested.</li>
+        <li>Duplicate friendships are ignored because friends are stored in sets.</li>
+        <li>Very many friends: BFS slows down, because it reads every friend's list.</li>
+      </ul>
+    </div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+<script src="insights.js"></script>
 </body>
 </html>
