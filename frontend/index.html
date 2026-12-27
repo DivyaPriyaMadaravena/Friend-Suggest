@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FriendSuggest - People You May Know</title>
+  <title>Friend Suggest</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="brand">FriendSuggest</div>
+  <button id="brand" class="brand" type="button" title="Go to home">FriendSuggest</button>
   <nav id="tabs">
-    <button data-tab="home" class="active">Home</button>
-    <button data-tab="suggestions" disabled>Suggestions</button>
-    <button data-tab="connections" disabled>Connections</button>
-    <button data-tab="benchmarks" disabled>Benchmarks</button>
-    <button data-tab="process" disabled>Process</button>
+    <button data-tab="home" hidden>Home</button>
+    <button data-tab="suggestions" data-member hidden>Suggestions</button>
+    <button data-tab="connections" data-member hidden>Connections</button>
+    <button data-tab="benchmarks">Benchmark</button>
+    <button data-tab="process">How it works</button>
   </nav>
   <div id="who"></div>
 </header>
@@ -23,9 +23,20 @@
   <section id="home" class="page active">
     <div class="hero">
       <h1>Find people you may know</h1>
-      <p>Choose your name to unlock every section. New here? Type your name and create a profile.</p>
+      <p>Choose your name to see your suggestions. New here? Type your name and create a profile.</p>
       <input id="nameSearch" type="search" placeholder="Search or type your name" autocomplete="off" maxlength="40">
       <button id="createProfile" class="primary" hidden></button>
+    </div>
+    <h2 class="center">Compare live</h2>
+    <div class="explore">
+      <button type="button" data-go="benchmarks">
+        <strong>Benchmark</strong>
+        <span>Naive full scan against two-hop BFS on five network sizes.</span>
+      </button>
+      <button type="button" data-go="process">
+        <strong>How it works</strong>
+        <span>Watch the two-hop search step by step and see the ranking rule.</span>
+      </button>
     </div>
     <div id="members" class="people"></div>
   </section>
@@ -94,7 +105,7 @@
       </div>
     </div>
 
-    <div class="panel">
+    <div class="panel" id="ownTrace" hidden>
       <h2>4. The search on your own network</h2>
       <p id="traceSummary"></p>
       <div id="traceSteps"></div>

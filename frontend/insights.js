@@ -116,6 +116,9 @@ function tagRow(list, style) {
 }
 
 loaders.process = async function () {
+  // The personal section only makes sense once a member has been chosen.
+  $("ownTrace").hidden = !me;
+  if (!me) return;
   const [data, timing] = await Promise.all([
     api(`/users/${me.id}/trace`), api(`/users/${me.id}/compare`)]);
 

@@ -48,17 +48,25 @@ function card(person, line, tags, label, style, action) {
   return box;
 }
 
+// These pages work without choosing a name; the others need a member.
+const OPEN_PAGES = ["home", "benchmarks", "process"];
+
 function showTab(name) {
-  if (name !== "home" && !me) return;
+  if (!OPEN_PAGES.includes(name) && !me) return;
   document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === name));
   document.querySelectorAll("#tabs button").forEach(b =>
     b.classList.toggle("active", b.dataset.tab === name));
+  // The Home link is only needed when you are not already on the home page.
+  document.querySelector('#tabs [data-tab="home"]').hidden = name === "home";
   window.scrollTo(0, 0);
   if (loaders[name]) run(loaders[name]);
 }
 
 document.querySelectorAll("#tabs button").forEach(button =>
   button.addEventListener("click", () => showTab(button.dataset.tab)));
+$("brand").addEventListener("click", () => showTab("home"));
+document.querySelectorAll("[data-go]").forEach(box =>
+  box.addEventListener("click", () => showTab(box.dataset.go)));
 
 // ---------- Home ----------
 let matches = [];
@@ -83,7 +91,7 @@ async function loadMembers() {
 
 async function enter(name) {
   me = await send("/users", "POST", { name: name });
-  document.querySelectorAll("#tabs button").forEach(b => (b.disabled = false));
+  document.querySelectorAll("#tabs [data-member]").forEach(b => (b.hidden = false));
   const change = element("button", "", "Switch");
   change.addEventListener("click", () => location.reload());
   $("who").replaceChildren(element("b", "", me.name), change);
