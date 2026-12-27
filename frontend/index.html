@@ -23,190 +23,22 @@
   <section id="home" class="page active">
     <div class="hero">
       <h1>Find people you may know</h1>
-      <p>Choose your name to see your suggestions. New here? Type your name and create a profile.</p>
+      <p>Find your profile to discover people you may already know. New here? Type your name to join.</p>
       <input id="nameSearch" type="search" placeholder="Search or type your name" autocomplete="off" maxlength="40">
       <button id="createProfile" class="primary" hidden></button>
     </div>
-    <h2 class="center">Compare live</h2>
+    <p id="memberHint" class="hint"></p>
+    <div id="members" class="people"></div>
     <div class="explore">
-      <button type="button" data-go="benchmarks">
-        <strong>Benchmark</strong>
-        <span>Naive full scan against two-hop BFS on five network sizes.</span>
-      </button>
       <button type="button" data-go="process">
-        <strong>How it works</strong>
-        <span>Watch the two-hop search step by step and see the ranking rule.</span>
+        <strong>See how suggestions are found</strong>
+        <span>A step-by-step example</span>
+      </button>
+      <button type="button" data-go="benchmarks">
+        <strong>See why it is fast</strong>
+        <span>Timings up to 500,000 users</span>
       </button>
     </div>
-    <div id="members" class="people"></div>
-  </section>
-
-  <section id="suggestions" class="page">
-    <h1>Suggestions for you</h1>
-    <p id="suggestSummary" class="sub"></p>
-    <div id="suggestList" class="grid"></div>
-  </section>
-
-  <section id="connections" class="page">
-    <h1>Your connections</h1>
-    <p id="connectSummary" class="sub"></p>
-    <input id="friendSearch" type="search" placeholder="Search a name to add a friend" autocomplete="off">
-    <div id="friendMatches" class="grid"></div>
-    <h2>Direct friends</h2>
-    <div id="friendList" class="grid"></div>
-  </section>
-
-  <section id="benchmarks" class="page">
-    <h1>Benchmarks</h1>
-    <p class="sub">Naive full scan against two-hop BFS, measured on five network sizes.</p>
-    <div id="benchContent"></div>
-  </section>
-
-  <section id="process" class="page">
-    <h1>How it works</h1>
-    <p class="sub">People are points (vertices), friendships are lines (edges). We suggest friends of your friends.</p>
-
-    <div class="panel">
-      <h2>1. Watch the two-hop search</h2>
-      <p>You are user 1. Press Next to follow each step.</p>
-      <div class="demo">
-        <div id="demoGraph"></div>
-        <div>
-          <h3 id="demoTitle"></h3>
-          <p id="demoText"></p>
-          <p id="demoTally" class="tally"></p>
-          <button id="demoBack">Back</button>
-          <button id="demoNext" class="primary">Next</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="two">
-      <div class="panel">
-        <h2>2. Naive approach</h2>
-        <ol>
-          <li>Go through <b>every user</b> in the network.</li>
-          <li>Skip yourself and your friends.</li>
-          <li>For each remaining user, check each of your friends to see if they are shared.</li>
-          <li>Keep users with at least one mutual friend, then sort.</li>
-        </ol>
-        <p>Weakness: it checks thousands of strangers with nothing in common with you.</p>
-      </div>
-      <div class="panel chosen">
-        <h2>3. Two-hop BFS (ours)</h2>
-        <ol>
-          <li>Put yourself in a queue at depth 0.</li>
-          <li>Visit your friends (depth 1).</li>
-          <li>From each friend, look at their friends (depth 2).</li>
-          <li>Each time a new person appears, add 1 to their count.</li>
-          <li>Stop at depth 2, then sort.</li>
-        </ol>
-        <p>Strength: it only looks near you.</p>
-      </div>
-    </div>
-
-    <div class="panel" id="ownTrace" hidden>
-      <h2>4. The search on your own network</h2>
-      <p id="traceSummary"></p>
-      <div id="traceSteps"></div>
-      <h3>Your ranking</h3>
-      <p>More mutual friends comes first. A tie goes to the smaller user ID.</p>
-      <div id="traceRanking"></div>
-    </div>
-
-    <div class="panel">
-      <h2>5. Other approaches we could have used</h2>
-      <div class="scroll"><table>
-        <tr><th>Approach</th><th>How it works</th><th>Why we did or did not choose it</th></tr>
-        <tr><td>Naive full scan</td><td>Compare you with every user</td><td>Simple and correct, but slows down as the network grows</td></tr>
-        <tr class="chosen"><td>Two-hop BFS</td><td>Explore level by level up to depth 2</td><td>Chosen: work depends on your neighbourhood</td></tr>
-        <tr><td>Depth-limited DFS</td><td>Follow each path two steps deep</td><td>Can also count paths, but BFS matches the idea of "distance 2" directly</td></tr>
-        <tr><td>Adjacency matrix</td><td>A table of every pair of users</td><td>500,000 users would need 250 billion cells</td></tr>
-        <tr><td>Precompute everything</td><td>Save suggestions in advance</td><td>Fast to read, but goes stale when friendships change</td></tr>
-        <tr><td>Machine learning</td><td>Rank using many signals</td><td>Needs more data and changes the required ranking rule</td></tr>
-      </table></div>
-    </div>
-
-    <div class="panel">
-      <h2>6. Complexity and edge cases</h2>
-      <div class="scroll"><table>
-        <tr><th></th><th>Naive</th><th>Two-hop BFS</th></tr>
-        <tr><td>Time</td><td>O(V &times; d + C log C)</td><td>O(S + C log C)</td></tr>
-        <tr><td>Extra memory</td><td>O(C)</td><td>O(C + d)</td></tr>
-      </table></div>
-      <p>V = users, d = your friends, S = friendships looked at within two hops, C = candidates.</p>
-      <ul>
-        <li>No friends: no suggestions.</li>
-        <li>Existing friends and you are never suggested.</li>
-        <li>Duplicate friendships are ignored because friends are stored in sets.</li>
-        <li>Very many friends: BFS slows down, because it reads every friend's list.</li>
-      </ul>
-    </div>
-  </section><!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Friend Suggest</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-<header>
-  <button id="brand" class="brand" type="button" title="Go to home">FriendSuggest</button>
-  <nav id="tabs">
-    <button data-tab="home" hidden>Home</button>
-    <button data-tab="suggestions" data-member hidden>Suggestions</button>
-    <button data-tab="connections" data-member hidden>Connections</button>
-    <button data-tab="benchmarks">Benchmark</button>
-    <button data-tab="process">How it works</button>
-  </nav>
-  <div id="who"></div>
-</header>
-
-<main>
-  <section id="home" class="page active">
-    <div class="hero">
-      <h1>Find people you may know</h1>
-      <p>Find your profile to see who you may know. New here? Type a name to create one.</p>
-      <input id="nameSearch" type="search" placeholder="Search your profile or type a new name" autocomplete="off" maxlength="40">
-      <button id="createProfile" class="primary" hidden></button>
-    </div>
-    <div id="members" class="people"></div>
-
-    <div class="steps">
-      <div><b>1</b><span>Find or create your profile</span></div>
-      <div><b>2</b><span>See people you may know</span></div>
-      <div><b>3</b><span>Add them as friends</span></div>
-    </div>
-
-    <div class="lanes">
-      <section class="lane">
-        <p class="lane-label">For you</p>
-        <button type="button" data-go="suggestions" data-locked disabled>
-          <strong>Suggestions</strong>
-          <span>People you may know, ranked by mutual friends.</span>
-        </button>
-        <button type="button" data-go="connections" data-locked disabled>
-          <strong>Connections</strong>
-          <span>See, add or remove your friends.</span>
-        </button>
-        <small id="lockNote" class="lock-note">Find your profile above to unlock these two.</small>
-      </section>
-      <section class="lane">
-        <p class="lane-label">Understand it</p>
-        <button type="button" data-go="process">
-          <strong>How it works</strong>
-          <span>Watch the two-hop search step by step and see the ranking rule.</span>
-        </button>
-      </section>
-      <section class="lane">
-        <p class="lane-label">See the proof</p>
-        <button type="button" data-go="benchmarks">
-          <strong>Benchmark</strong>
-          <span>Naive full scan against two-hop BFS on five network sizes.</span>
-        </button>
-      </section>
-    </div>
   </section>
 
   <section id="suggestions" class="page">
@@ -311,13 +143,6 @@
       </ul>
     </div>
   </section>
-</main>
-<div id="toast" role="status"></div>
-<script src="app.js"></script>
-<script src="insights.js"></script>
-</body>
-</html>
-
 </main>
 <div id="toast" role="status"></div>
 <script src="app.js"></script>

@@ -70,6 +70,7 @@ document.querySelectorAll("[data-go]").forEach(box =>
 
 // ---------- Home ----------
 let matches = [];
+const MAX_NAMES = 8;   // names shown on the home page at once
 
 async function loadMembers() {
   const typed = $("nameSearch").value.trim();
@@ -77,7 +78,11 @@ async function loadMembers() {
   if (typed !== $("nameSearch").value.trim()) return;   // typed more since
   matches = found;
 
-  $("members").replaceChildren(...found.map(person => {
+  $("memberHint").textContent = found.length
+    ? "Here are some of our members. Select your name to continue."
+    : "No match yet. Type your full name above to create a profile.";
+
+  $("members").replaceChildren(...found.slice(0, MAX_NAMES).map(person => {
     const button = element("button", "", person.name);
     button.appendChild(element("small", "", `Friends: ${person.friend_count}`));
     button.addEventListener("click", () => run(() => enter(person.name)));
@@ -92,8 +97,6 @@ async function loadMembers() {
 async function enter(name) {
   me = await send("/users", "POST", { name: name });
   document.querySelectorAll("#tabs [data-member]").forEach(b => (b.hidden = false));
-  document.querySelectorAll("[data-locked]").forEach(b => (b.disabled = false));
-  $("lockNote").hidden = true;
   const change = element("button", "", "Switch");
   change.addEventListener("click", () => location.reload());
   $("who").replaceChildren(element("b", "", me.name), change);
