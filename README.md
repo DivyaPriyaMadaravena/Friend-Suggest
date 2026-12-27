@@ -8,7 +8,7 @@
 | Users examined per query | 500,000 | 94 |
 | Ranking returned | identical | identical |
 
-![FriendSuggest screenshot](docs/screenshot-compare.png)
+
 
 **Contents:** [Problem](#problem) · [Algorithm](#algorithm) · [Complexity](#complexity) · [Trade-offs](#trade-offs) · [Setup](#setup) · [API](#api) · [Benchmark results](#benchmark-results) · [Deployment](#deployment-render-free-tier)
 
@@ -141,8 +141,7 @@ The full run takes a long time, mostly the naive scan at 500,000 users; `--quick
 | 100,000 / 500,000 | 0.011 | 0.034 | 121 | 0 / 8 / 155 | yes |
 | 500,000 / 2,000,000 | 0.013 | 0.056 | 450 | 0 / 6 / 142 | yes |
 
-![Latency](docs/latency.png)
-![Users examined](docs/examined.png)
+
 
 **Reading the numbers**
 - Naive latency grows with V. BFS latency follows neighbourhood size, which is why
@@ -175,7 +174,6 @@ real system would cache hub results, sample their friends or precompute offline.
 Free services sleep after 15 minutes without traffic and take about a minute to wake,
 so open the link before a demo.
 
-Live URL: not deployed yet.
 
 ## Layout
 ```
