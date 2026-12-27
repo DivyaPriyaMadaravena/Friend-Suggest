@@ -92,6 +92,8 @@ async function loadMembers() {
 async function enter(name) {
   me = await send("/users", "POST", { name: name });
   document.querySelectorAll("#tabs [data-member]").forEach(b => (b.hidden = false));
+  document.querySelectorAll("[data-locked]").forEach(b => (b.disabled = false));
+  $("lockNote").hidden = true;
   const change = element("button", "", "Switch");
   change.addEventListener("click", () => location.reload());
   $("who").replaceChildren(element("b", "", me.name), change);
