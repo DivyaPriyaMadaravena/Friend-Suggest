@@ -1,185 +1,190 @@
-# FriendSuggest
+# Friend Suggest
 
-**"People you may know" for a campus and alumni network**, built on two-hop BFS and mutual-friend ranking.
+**"People you may know", found by searching your neighbourhood instead of the whole network.**
 
-| At 500,000 users and 2,000,000 friendships | Naive full scan | Two-hop BFS |
-|---|---|---|
-| Average latency | 661 ms | 0.12 ms |
-| Users examined per query | 500,000 | 94 |
-| Ranking returned | identical | identical |
+**Live app: https://friend-suggest.onrender.com**
 
+> **~3,500× faster** and **99.98% fewer candidate examinations** than a full network scan at 500,000 users, with **identical rankings**.
 
+The app runs on Render's free plan. If it has been idle, the first visit can take about a minute.
 
-**Contents:** [Problem](#problem) · [Algorithm](#algorithm) · [Complexity](#complexity) · [Trade-offs](#trade-offs) · [Setup](#setup) · [API](#api) · [Benchmark results](#benchmark-results) · [Deployment](#deployment-render-free-tier)
+## Contents
+- [Problem statement](#problem-statement)
+- [Features](#features)
+- [Algorithm](#algorithm)
+- [Complexity](#complexity)
+- [Benchmark results](#benchmark-results)
+- [Architecture](#architecture)
+- [API](#api)
+- [Run locally](#run-locally)
+- [Deployment](#deployment)
+- [Design decisions and trade-offs](#design-decisions-and-trade-offs)
+- [Edge cases](#edge-cases)
+- [Limitations and next steps](#limitations-and-next-steps)
+- [Team](#team)
 
-## Problem
-Students and alumni often know of each other only through friends. Given a member,
-suggest people they are likely to know, ranked by number of mutual friends (ties:
-smaller user ID), never suggesting themselves or an existing friend. Each suggestion
-shows the mutual friends, so the user can see why it appeared.
+## Problem statement
+A social network can hold millions of users. Comparing one user with every other account to suggest connections costs more with each new member. The relevant people are usually close by: friends of friends.
 
-The members are synthetic. Mutual friends is one signal; real products such as
-Facebook or LinkedIn combine many, and this project does not model them.
+Friend Suggest recommends people who share mutual friends with you, ranks them, shows why each one is suggested, and measures the gain over a full scan.
+
+## Features
+- Friend suggestions ranked by mutual friends, with the mutual friends listed
+- Add and remove connections; suggestions update accordingly
+- Live side-by-side comparison of the naive scan and two-hop BFS
+- Step-by-step view of how the search works
+- Benchmark graphs and tables for five network sizes
+- No login required: choose or create a profile by name
+
+## Screenshot
+![Friend Suggest application](screenshot.png)
 
 ## Algorithm
-Users are vertices and friendships are undirected edges, stored as
-`dict[user] -> set(friends)`.
+The network is an **undirected graph**: users are vertices and friendships are edges, stored as an adjacency list of sets.
 
-**Two-hop BFS:** level 1 is the friend set. Expand each friend once; every
-neighbour that is not the target or already a friend gets +1. The final tally is
-exactly its mutual-friend count. Traversal stops at depth 2.
+**Two-hop breadth-first search**
+1. Start at the target user and visit direct friends.
+2. Visit each friend's friends.
+3. Skip the target and existing friends.
+4. Count every arrival; the count is the number of mutual friends.
+5. Sort by count (highest first), then by user ID (smallest first).
 
-**Why BFS:** it explores level by level, so depth 2 is a natural stopping point and
-the work depends on the target's neighbourhood, not the size of the network.
-Depth-first search would need extra bookkeeping to get distances right.
+**Why BFS?** It explores level by level, so level two is exactly the set of friends of friends. Unlike textbook BFS, repeated arrivals are counted because each one is a mutual friend.
 
-**Why adjacency sets:** O(1) average friendship checks and no duplicate edges. An
-adjacency matrix would need V² cells (2.5 x 10^11 for 500,000 users).
-
-### Worked example
-Suggestions for user 1:
-
-```mermaid
-graph LR
-  u1((1: you)) --- u2((2))
-  u1 --- u3((3))
-  u2 --- u4((4))
-  u2 --- u5((5))
-  u3 --- u4
-  u3 --- u6((6))
-```
-
-| Rank | User | Mutual friends |
-|---|---|---|
-| 1 | 4 | 2 and 3 |
-| 2 | 5 | 2 |
-| 3 | 6 | 3 |
-
-Users 2 and 3 are already friends, so they are left out. Users 5 and 6 tie, so the
-smaller ID comes first.
+**Baseline:** the naive method checks every user for mutual friends. It verifies correctness and provides the performance comparison.
 
 ## Complexity
-V users, d(u) friends of the target, S adjacency entries examined, C candidates.
+`V` users, `E` friendships, `d` friends of the target, `S` total size of those friends' lists, `C` candidates.
 
 | | Naive full scan | Two-hop BFS |
 |---|---|---|
-| Time | O(V · d(u) + C log C) | O(S + C log C) |
-| Auxiliary space | O(C) | O(C + d(u)) |
+| Time | O(V × d + C log C) | O(S + C log C) |
+| Extra space | O(C) | O(C + d) |
+| Grows with | Size of the network | Size of the neighbourhood |
 
-The naive version here keeps only users with a mutual friend, hence O(C) space;
-a version that stores a score for every user would use O(V).
-
-## Trade-offs
-- Computed on every request: always fresh, nothing to invalidate. Precomputing
-  would make reads cheaper but every new friendship changes many users' lists.
-- All candidates are sorted. A heap of size k would give O(C log k); at the
-  candidate counts seen on ordinary users the gain would be small.
-- The graph lives in memory, with one lock for consistency. Added friendships are
-  lost on restart, and requests are served one at a time through the graph.
-- People with no friends get no suggestions (cold start). Fixing that needs other
-  signals such as department or batch.
-
-## Setup
-Needs Python 3.10+ and Node 20.19+ (or 22.12+).
-
-```bash
-python -m venv .venv
-source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-pytest -q backend/tests
-
-# terminal only
-python -m backend.cli --users 6 --edges 1-2,1-3,2-4,2-5,3-4,3-6 --user 1
-
-# app on http://localhost:8000
-cd frontend
-npm ci
-npm run build
-cd ..
-uvicorn backend.app.server:app
-```
-`GRAPH_USERS` and `GRAPH_EDGES` change the demo graph (default 10,000 / 30,000).
-
-## API
-| Method and path | Purpose |
-|---|---|
-| `GET /api/health` | graph size |
-| `GET /api/users?q=&limit=` | search by name or ID |
-| `GET /api/users/{id}` | profile and friends |
-| `GET /api/users/{id}/recommendations?method=bfs\|naive&limit=` | ranked suggestions and counters |
-| `GET /api/users/{id}/compare` | run both and compare |
-| `POST /api/friendships` | `{"user_id": 1, "friend_id": 4}` |
+In the worst case, for very highly connected users, BFS approaches O(V + E).
 
 ## Benchmark results
-100 random users per dataset, 5 runs, seeded data. Python 3.13.18, Linux x86_64,
-2-core virtual machine. Timings will differ on your hardware.
+100 random users per network size, each method run 5 times per user. Data is synthetic (fixed seed), with separate communities and some highly connected users.
 
-Reproduce: `python -m benchmark.run_benchmark`, then `python benchmark/plot_results.py`.
-The full run takes a long time, mostly the naive scan at 500,000 users; `--quick` is a short check.
+| Users | Friendships | Naive (ms) | BFS (ms) | Speed-up | Users examined by BFS |
+|---:|---:|---:|---:|---:|---:|
+| 1,000 | 3,000 | 0.83 | 0.048 | 17× | 40 |
+| 10,000 | 30,000 | 7.77 | 0.048 | 163× | 52 |
+| 50,000 | 200,000 | 41.93 | 0.094 | 444× | 94 |
+| 100,000 | 500,000 | 85.14 | 0.137 | 624× | 162 |
+| 500,000 | 2,000,000 | 330.39 | 0.095 | ~3,500× | 107 |
 
-| Users / friendships | Naive (ms) | BFS (ms) | Speed-up | Naive p95 | BFS p95 | Set-intersection scan (ms) |
-|---|---|---|---|---|---|---|
-| 1,000 / 3,000 | 0.433 | 0.028 | 16x | 1.04 | 0.083 | 0.210 |
-| 10,000 / 30,000 | 6.95 | 0.051 | 136x | 11.25 | 0.112 | 3.67 |
-| 50,000 / 200,000 | 52.70 | 0.089 | 591x | 97.07 | 0.208 | 27.69 |
-| 100,000 / 500,000 | 147 | 0.148 | 989x | 306 | 0.336 | 70.90 |
-| 500,000 / 2,000,000 | 661 | 0.121 | 5,457x | 1,147 | 0.273 | 359 |
+- The naive method examines every user.
+- The network grew 500 times: naive time grew about 400 times, BFS time only about 2 times.
+- BFS uses slightly more peak memory (about 0.029 MB against 0.026 MB at 500,000 users).
+- Timings depend on the machine. Full data is in `benchmark_results.csv`.
 
-| Users / friendships | Users examined (naive / BFS) | Relationships traversed (naive / BFS) | Unique candidates | Examinations avoided |
-|---|---|---|---|---|
-| 1,000 / 3,000 | 1,000 / 53 | 5,450 / 73 | 46 | 94.73% |
-| 10,000 / 30,000 | 10,000 / 50 | 55,437 / 66 | 43 | 99.50% |
-| 50,000 / 200,000 | 50,000 / 80 | 352,911 / 112 | 72 | 99.84% |
-| 100,000 / 500,000 | 100,000 / 138 | 1,095,760 / 212 | 126 | 99.86% |
-| 500,000 / 2,000,000 | 500,000 / 94 | 4,019,805 / 131 | 85 | 99.98% |
+![Execution time comparison](execution_time_comparison.png)
+![Search work comparison](search_work_comparison.png)
 
-| Users / friendships | Query peak, naive (MB) | Query peak, BFS (MB) | Process peak RSS (MB) | Degree min / median / max | Identical rankings |
-|---|---|---|---|---|---|
-| 1,000 / 3,000 | 0.004 | 0.014 | 21 | 0 / 5 / 85 | yes |
-| 10,000 / 30,000 | 0.004 | 0.014 | 28 | 0 / 5 / 68 | yes |
-| 50,000 / 200,000 | 0.005 | 0.016 | 65 | 0 / 6 / 138 | yes |
-| 100,000 / 500,000 | 0.011 | 0.034 | 121 | 0 / 8 / 155 | yes |
-| 500,000 / 2,000,000 | 0.013 | 0.056 | 450 | 0 / 6 / 142 | yes |
-
-
-
-**Reading the numbers**
-- Naive latency grows with V. BFS latency follows neighbourhood size, which is why
-  it dips at 500,000 users: that graph has a lower average degree (8) than the
-  100,000 one (10).
-- The set-intersection scan is a stronger baseline (the inner loop runs in C). It is
-  about twice as fast as the plain naive loop but still grows with V.
-- BFS uses slightly *more* memory per query than the naive loop, because it keeps a
-  tally for every candidate. Both are tiny next to the graph itself.
-- "Users examined" for BFS counts the target, friends and distinct candidates.
-
-### Very well-connected users
-One extra user with d friends in the 100,000-user graph (`python -m benchmark.hub_stress`).
-
-| Target's friends | BFS (ms) | Naive (ms) | Relationships traversed (BFS / naive) | Candidates |
-|---|---|---|---|---|
-| 10 | 0.028 | 124 | 82 / 999,900 | 62 |
-| 100 | 0.615 | 686 | 1,275 / 9,990,000 | 1,063 |
-| 1,000 | 18.57 | 7,944 | 12,028 / 99,000,000 | 9,080 |
-| 5,000 | 65.89 | 36,196 | 60,980 / 475,000,000 | 34,489 |
-
-BFS cost rises with the sum of the friends' degrees. It stays well ahead here, but a
-real system would cache hub results, sample their friends or precompute offline.
-
-## Deployment (Render free tier)
-1. Push this repository to GitHub.
-2. In Render choose New, then Blueprint, and select the repository (`render.yaml`).
-3. Open the URL it gives you and check `/api/health`.
-
-Free services sleep after 15 minutes without traffic and take about a minute to wake,
-so open the link before a demo.
-
-
-## Layout
+## Architecture
+```text
+Browser (HTML, CSS, JavaScript)
+        |  HTTP / JSON
+FastAPI application (api.py), run by Uvicorn
+        |-- Algorithms: bfs_optimized.py, naive.py
+        |-- Graph in memory  <->  data.json
+        |-- benchmark_results.csv
 ```
-backend/app    graph, recommenders, data generator, API
-backend/tests  sample cases, edge cases, random naive-vs-BFS comparison
-benchmark      benchmark, hub stress test, plots, raw results
-frontend       React UI
-docs           charts, screenshots, interview notes
+
+| File | Purpose |
+|---|---|
+| `api.py` | REST API and frontend serving |
+| `bfs_optimized.py` | Two-hop BFS recommendation |
+| `naive.py` | Full-scan recommendation |
+| `graph_utils.py` | Graph building and validation |
+| `benchmark.py` | Synthetic networks and measurements |
+| `plot_results.py` | Result graphs |
+| `test_algorithms.py`, `test_api.py` | Tests |
+| `frontend/` | User interface |
+
+## API
+Interactive documentation is available at [`/docs`](https://friend-suggest.onrender.com/docs).
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/users` | Open or create a profile by name |
+| `GET /api/users?q=` | Search users by name |
+| `GET /api/members` | List members with friend counts |
+| `GET /api/users/{id}` | A user and their friends |
+| `GET /api/users/{id}/recommendations` | Suggestions (`method=bfs` or `naive`) |
+| `GET /api/users/{id}/compare` | Both methods side by side |
+| `GET /api/users/{id}/trace` | Step-by-step search |
+| `POST /api/friendships` | Add a friendship |
+| `DELETE /api/friendships/{u}/{v}` | Remove a friendship |
+| `GET /api/benchmarks` | Benchmark results |
+
+## Run locally
+Requires Python 3.10 or newer. Commands are for Windows PowerShell.
+
+```powershell
+git clone https://github.com/DivyaPriyaMadaravena/Friend-Suggest.git
+cd Friend-Suggest
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m uvicorn api:app --reload
 ```
+Open http://127.0.0.1:8000
+
+**Tests**
+```powershell
+.venv\Scripts\python test_algorithms.py
+.venv\Scripts\python test_api.py
+```
+
+**Benchmark and graphs**
+```powershell
+.venv\Scripts\python benchmark.py
+.venv\Scripts\python -m pip install matplotlib
+.venv\Scripts\python plot_results.py
+```
+
+## Deployment
+Deployed on Render: **https://friend-suggest.onrender.com**
+
+| Setting | Value |
+|---|---|
+| Service type | Web Service (Python, Free) |
+| Build command | `pip install -r requirements.txt` |
+| Start command | `uvicorn api:app --host 0.0.0.0 --port $PORT` |
+
+On the free plan the service sleeps when idle, and profiles or friendships added online are lost on restart. The sample network is then recreated.
+
+## Design decisions and trade-offs
+
+| Decision | Reason | Trade-off |
+|---|---|---|
+| Search depth of two | Only these users share a mutual friend | Distant users are not suggested |
+| Mutual-friend ranking | Transparent and explainable | Ignores other profile signals |
+| Adjacency sets | Fast lookup, no duplicates | More memory than arrays |
+| Graph held in memory | Fast reads | Limited to one server |
+| JSON persistence | No database setup | File rewritten on each change |
+| Single lock | Consistent updates | Requests wait their turn |
+| Plain JavaScript | No build step | Less structure than a framework |
+
+## Edge cases
+- No friends, or no new candidates: empty list
+- Equal mutual counts: smaller ID first
+- Duplicate friendships: stored once
+- Self-friendship: rejected (400)
+- Unknown user: 404
+- Existing friendship: 409
+- Invalid name or parameters: 422
+
+## Limitations and next steps
+- Data is synthetic: validate on a public social-network dataset
+- No authentication, and identical names share a profile: add secure accounts
+- File storage on one server: move to a database
+- Mutual friends only: add more relevance signals
+- Computed on each request: cache or precompute popular results
+
+## Team
+- Divya Priya Madaravena
+- Thanmayee Kandagatla
+- Sai Karthik Hanumandla
